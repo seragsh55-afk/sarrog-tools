@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>سمعني - Samini v2</title>
+<title>سمعني - Samini v3</title>
 <style>
 *{box-sizing:border-box}
 body{font-family:system-ui,Arial;background:#f1f5f9;margin:0;padding:14px}
@@ -14,9 +14,10 @@ h1{text-align:center;color:#2563eb;margin:6px 0}
 #mic{width:110px;height:110px;border-radius:50%;background:#2563eb;color:#fff;font-size:44px;border:0;display:block;margin:14px auto;cursor:pointer}
 #mic.on{background:#ef4444;animation:pulse 1s infinite}
 @keyframes pulse{0%{transform:scale(1)}50%{transform:scale(1.08)}100%{transform:scale(1)}}
-#status{text-align:center;font-weight:700;font-size:16px}
-#timer{text-align:center;font-size:28px;font-weight:800;color:#ef4444;margin:6px}
+#status{text-align:center;font-weight:700;background:#fef3c7;padding:10px;border-radius:10px}
+#timer{text-align:center;font-size:28px;font-weight:800;color:#ef4444}
 #out{min-height:80px;font-size:18px;line-height:1.9;white-space:pre-wrap;background:#f8fafc;border-radius:12px;padding:12px}
+#debug{background:#111;color:#0f0;padding:10px;border-radius:10px;font-size:12px;direction:ltr;text-align:left;white-space:pre-wrap}
 button{padding:11px 14px;border-radius:10px;border:0;background:#2563eb;color:#fff;margin:4px;cursor:pointer}
 button.purple{background:#7c3aed}
 button.green{background:#16a34a}
@@ -24,7 +25,6 @@ button.orange{background:#ea580c}
 button.gray{background:#64748b}
 input,select{width:100%;padding:11px;border-radius:10px;border:1px solid #ddd;margin:6px 0}
 .clip{border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin:10px 0;background:#f8fafc}
-.clip b{color:#2563eb}
 audio{width:100%;margin-top:8px}
 .small{color:#64748b;font-size:13px;text-align:center}
 .progress{height:8px;background:#e2e8f0;border-radius:20px;overflow:hidden;margin:8px 0}
@@ -33,16 +33,16 @@ audio{width:100%;margin-top:8px}
 </head>
 <body>
 <div class="top"><a href="index.html">← رجوع للأدوات</a><a href="index.html">🏠 الرئيسية</a></div>
-<h1>🎤 سمعني v2</h1>
-<p class="small">تسجيل سريع - 5 دقائق - مقاطع منظمة - تشغيل بصوتك الحقيقي</p>
+<h1>🎤 سمعني v3 - إصلاح التسجيل</h1>
+<p class="small">لو ما سجل، شوف مربع التشخيص تحت وهيوريك السبب</p>
 
 <div class="card">
-<div id="status">جاهز ✅ اضغط للتسجيل</div>
+<div id="status">اضغط زر التسجيل واسمح للمايك</div>
 <div id="timer">05:00</div>
 <div class="progress"><div id="bar"></div></div>
 <button id="mic">🎤</button>
-<div style="text-align:center" id="micLabel">اضغط للتسجيل - سريع</div>
-<div id="out">اضغط زر التسجيل... هيسجل طوالي بدون انتظار</div>
+<div style="text-align:center" id="micLabel">اضغط للتسجيل</div>
+<div id="out">اضغط زر التسجيل...</div>
 <div style="text-align:center;margin-top:10px">
 <button class="orange" onclick="stopRec()">⏹️ إيقاف</button>
 <button class="purple" onclick="playAllSong()">🎵 تشغيل الكل كأغنية</button>
@@ -51,129 +51,187 @@ audio{width:100%;margin-top:8px}
 </div>
 
 <div class="card">
-<h3 style="margin:0">⚙️ الإعدادات</h3>
-<select id="lang"><option value="ar-SA">العربية - السعودية / السودان</option><option value="ar-EG">العربية - مصر</option><option value="en-US">English</option></select>
-<input id="title" placeholder="اسم الأغنية / التسجيل">
+<h3 style="margin:0">🎵 المقاطع</h3>
+<div id="clips">لسه ما سجلت أي مقطع</div>
 </div>
 
-<div class="card"><h3 style="margin:0">🎵 المقاطع - مقطع مقطع</h3><div id="clips">لسه ما سجلت أي مقطع</div></div>
-<div class="card"><h3 style="margin:0">📚 المكتبة المحفوظة</h3><div id="lib"></div><button class="gray" onclick="clearLib()">🗑️ مسح المكتبة</button></div>
+<div class="card">
+<h3 style="margin:0">⚙️ الإعدادات</h3>
+<select id="lang"><option value="ar-SA">العربية - السعودية / السودان</option><option value="ar-EG">العربية - مصر</option><option value="en-US">English</option></select>
+<input id="title" placeholder="اسم الأغنية">
+</div>
+
+<div class="card">
+<h3 style="margin:0">📚 المكتبة</h3>
+<div id="lib"></div>
+</div>
+
+<div class="card">
+<h3 style="margin:0">🔍 تشخيص المشكلة</h3>
+<div id="debug">جاري الفحص...</div>
+<button class="gray" onclick="testMic()">🧪 اختبار المايك الآن</button>
+</div>
 
 <script>
 let rec=null, mediaRec=null, audioChunks=[], stream=null;
-let isRecording=false, startTime=0, timerInt=null, finalText="", currentText="";
-let clips=[]; // {text, audioUrl, blob, time}
-let lib=JSON.parse(localStorage.getItem('samini_lib_v2')||'[]');
+let isRecording=false, startTime=0, timerInt=null, finalText="";
+let clips=[], lib=JSON.parse(localStorage.getItem('samini_lib_v2')||'[]');
+let fullAudioUrl=null;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-// 1. طلب المايك بدري عشان التسجيل يبقى سريع
-async function warmMic(){
-  try{ stream = await navigator.mediaDevices.getUserMedia({audio:true}); document.getElementById('status').innerText='المايك جاهز ✅ اضغط للتسجيل'; }catch(e){ document.getElementById('status').innerText='اسمح للمايك من المتصفح ⚠️'; }
+function log(msg){
+  let d=document.getElementById('debug');
+  d.innerText += "\n" + new Date().toLocaleTimeString() + " - " + msg;
+  console.log(msg);
 }
-warmMic();
+function setStatus(t){ document.getElementById('status').innerText=t; }
+
+// فحص أولي
+log("المتصفح: " + navigator.userAgent.slice(0,80));
+log("HTTPS ؟ " + (location.protocol==='https:' ? "نعم ✅" : "لا ❌ - لازم HTTPS"));
+log("SpeechRecognition ؟ " + (SR ? "موجود ✅" : "غير موجود ❌ - افتح في Chrome"));
+log("MediaRecorder ؟ " + (window.MediaRecorder ? "موجود ✅" : "غير موجود ❌"));
+log("getUserMedia ؟ " + (navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? "موجود ✅" : "غير موجود ❌"));
+
+async function testMic(){
+  log("... بجرب المايك");
+  try{
+    let s = await navigator.mediaDevices.getUserMedia({audio:true});
+    log("✅ المايك شغال! تم السماح");
+    setStatus("✅ المايك شغال، اضغط زر التسجيل هسي");
+    s.getTracks().forEach(t=>t.stop());
+  }catch(e){
+    log("❌ المايك مرفوض: " + e.name + " - " + e.message);
+    setStatus("❌ المايك مرفوض: " + e.name + " - اضغط على القفل جنب الرابط واسمح للمايك");
+    alert("المايك مرفوض!\n\nالحل:\n1. اضغط على علامة القفل 🔒 جنب رابط الموقع فوق\n2. اختار Site Settings\n3. خلي Microphone = Allow\n4. اعمل تحديث للصفحة");
+  }
+}
 
 function updateTimer(){
   let elapsed = Math.floor((Date.now()-startTime)/1000);
-  let left = Math.max(0, 300 - elapsed); // 5 دقائق = 300 ثانية
+  let left = Math.max(0, 300 - elapsed);
   let m = String(Math.floor(left/60)).padStart(2,'0'), s = String(left%60).padStart(2,'0');
   document.getElementById('timer').innerText = m+':'+s;
   document.getElementById('bar').style.width = (elapsed/300*100)+'%';
   if(left<=0) stopRec();
 }
 
-function startSpeech(){
-  if(!SR) return;
-  rec = new SR();
-  rec.lang = document.getElementById('lang').value;
-  rec.continuous = true; rec.interimResults = true;
-  rec.onresult = (e)=>{
-    let interim="";
-    for(let i=e.resultIndex;i<e.results.length;i++){
-      let txt = e.results[i][0].transcript;
-      if(e.results[i].isFinal){
-        // كل جملة نهائية = مقطع جديد
-        if(txt.trim().length>1){
-          addClip(txt.trim(), null);
-          finalText += txt + " ";
-        }
-      } else { interim += txt; }
-    }
-    currentText = finalText + interim;
-    document.getElementById('out').innerText = currentText || 'جارٍ الاستماع...';
-  };
-  // الحل السحري: لو المتصفح قطع، رجع شغلو طوالي لو لسه بنسجل
-  rec.onend = ()=>{ if(isRecording) { try{ rec.start(); }catch(e){} } };
-  rec.onerror = ()=>{ if(isRecording) setTimeout(()=>{ try{ rec.start(); }catch(e){} }, 200); };
-  try{ rec.start(); }catch(e){}
-}
-
 async function startRec(){
-  if(isRecording) { stopRec(); return; }
-  if(!stream) await warmMic();
-  clips=[]; finalText=""; currentText=""; renderClips();
+  if(isRecording){ stopRec(); return; }
+  log("--- ضغط زر التسجيل ---");
+  // الخطوة 1: طلب المايك داخل الضغطة نفسها - ده أهم إصلاح
+  try{
+    log("بطلب إذن المايك...");
+    stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    log("✅ تم السماح للمايك");
+  }catch(e){
+    log("❌ فشل طلب المايك: "+e.name);
+    setStatus("❌ المايك مرفوض - اضغط اختبار المايك تحت وشوف الحل");
+    testMic();
+    return;
+  }
+
+  clips=[]; finalText=""; renderClips();
   isRecording=true; startTime=Date.now();
   document.getElementById('mic').classList.add('on');
-  document.getElementById('status').innerText='🔴 بيسجل الآن...';
+  setStatus("🔴 بيسجل الآن... اتكلم");
   document.getElementById('micLabel').innerText='اضغط للإيقاف';
-  document.getElementById('out').innerText='جارٍ الاستماع... أتكلم طوالي';
-  // تسجيل الصوت الحقيقي
-  audioChunks=[];
-  mediaRec = new MediaRecorder(stream);
-  mediaRec.ondataavailable = e=>{ if(e.data.size>0) audioChunks.push(e.data); };
-  mediaRec.onstop = ()=>{
-    let blob = new Blob(audioChunks,{type:'audio/webm'});
-    let url = URL.createObjectURL(blob);
-    // ربط الصوت الكامل بآخر مقطع أو اعتبرو مقطع
-    if(clips.length>0){ clips[clips.length-1].audioUrl=url; clips[clips.length-1].blob=blob; }
-    else if(finalText){ addClip(finalText, url); }
-    // حفظ الصوت الكامل في كل المقاطع للتشغيل
-    window.fullAudioUrl = url; window.fullBlob = blob;
-    renderClips();
-  };
-  mediaRec.start(1000);
-  startSpeech();
+  document.getElementById('out').innerText='جارٍ الاستماع...';
+
+  // الخطوة 2: تسجيل الصوت الحقيقي - ده بيشتغل حتى لو تحويل الكلام فشل
+  try{
+    audioChunks=[];
+    mediaRec = new MediaRecorder(stream);
+    mediaRec.ondataavailable = e=>{ if(e.data.size>0) audioChunks.push(e.data); };
+    mediaRec.onstop = ()=>{
+      log("MediaRecorder وقف، عدد القطع: "+audioChunks.length);
+      let blob = new Blob(audioChunks,{type:'audio/webm'});
+      fullAudioUrl = URL.createObjectURL(blob);
+      log("✅ تم إنشاء ملف الصوت: "+Math.round(blob.size/1024)+" KB");
+      // لو ما في نص، اعمل مقطع صوتي بس
+      if(clips.length===0){
+        clips.push({title:'مقطع 1 - صوتي', text: finalText || '(تسجيل صوتي بدون نص - تحويل الكلام غير مدعوم في متصفحك)', audioUrl: fullAudioUrl, time: new Date().toLocaleTimeString()});
+      } else {
+        clips[clips.length-1].audioUrl = fullAudioUrl;
+      }
+      renderClips();
+    };
+    mediaRec.start(500);
+    log("✅ MediaRecorder بدأ");
+  }catch(e){ log("❌ MediaRecorder فشل: "+e.message); }
+
+  // الخطوة 3: تحويل الكلام لنص
+  if(SR){
+    try{
+      rec = new SR();
+      rec.lang = document.getElementById('lang').value;
+      rec.continuous = true; rec.interimResults = true;
+      rec.onstart = ()=>{ log("✅ تحويل الكلام بدأ"); };
+      rec.onresult = (e)=>{
+        let interim="";
+        for(let i=e.resultIndex;i<e.results.length;i++){
+          let txt = e.results[i][0].transcript;
+          if(e.results[i].isFinal){
+            if(txt.trim().length>1){
+              clips.push({title:'مقطع '+(clips.length+1), text:txt.trim(), audioUrl:null, time:new Date().toLocaleTimeString()});
+              finalText += txt + " ";
+              renderClips();
+              log("✅ مقطع جديد: "+txt.slice(0,30));
+            }
+          } else interim += txt;
+        }
+        document.getElementById('out').innerText = finalText + interim || 'جارٍ الاستماع...';
+      };
+      rec.onend = ()=>{
+        log("تحويل الكلام وقف، لو لسه بنسجل هرجع أشغلو");
+        if(isRecording){ setTimeout(()=>{ try{ rec.start(); log("تم إعادة تشغيل تحويل الكلام"); }catch(e){} },300); }
+      };
+      rec.onerror = (e)=>{ log("⚠️ خطأ تحويل الكلام: "+e.error); };
+      rec.start();
+    }catch(e){ log("❌ فشل تشغيل تحويل الكلام: "+e.message); }
+  } else {
+    log("⚠️ تحويل الكلام غير مدعوم، هيتم التسجيل الصوتي بس");
+    document.getElementById('out').innerText='متصفحك بيسجل صوت بس، بدون تحويل لنص. الصوت هيظهر بعد الإيقاف.';
+  }
+
   timerInt=setInterval(updateTimer,500);
   updateTimer();
 }
+
 function stopRec(){
   if(!isRecording) return;
+  log("--- إيقاف ---");
   isRecording=false;
   clearInterval(timerInt);
-  try{ rec.stop(); }catch(e){}
-  try{ mediaRec.stop(); }catch(e){}
+  try{ if(rec) rec.stop(); }catch(e){}
+  try{ if(mediaRec && mediaRec.state!=='inactive') mediaRec.stop(); }catch(e){ log("خطأ إيقاف MediaRecorder: "+e.message); }
+  try{ if(stream) stream.getTracks().forEach(t=>t.stop()); }catch(e){}
   document.getElementById('mic').classList.remove('on');
-  document.getElementById('status').innerText='تم ✅ التسجيل وقف';
+  setStatus("تم ✅ التسجيل وقف - شوف المقاطع تحت");
   document.getElementById('micLabel').innerText='اضغط للتسجيل';
-  document.getElementById('timer').innerText='05:00';
   if(finalText) document.getElementById('out').innerText='تم ✅\n'+finalText;
+  else document.getElementById('out').innerText='تم ✅ التسجيل الصوتي - شغل المقطع تحت عشان تسمع صوتك';
 }
 document.getElementById('mic').onclick=startRec;
 
-function addClip(text, audioUrl){
-  let n = clips.length+1;
-  clips.push({title:'مقطع '+n, text:text, audioUrl:audioUrl||null, time:new Date().toLocaleTimeString('ar-SA')});
-  renderClips();
-}
 function renderClips(){
   let el=document.getElementById('clips');
   if(!clips.length){ el.innerHTML='لسه ما سجلت أي مقطع'; return; }
   el.innerHTML = clips.map((c,i)=>`
-    <div class="clip"><b>${c.title}</b> <span class="small">- ${c.time}</span>
-    <div style="line-height:1.7;margin:6px 0">${c.text}</div>
-    ${c.audioUrl?`<audio controls src="${c.audioUrl}"></audio>`:`<div class="small">الصوت هيظهر بعد الإيقاف</div>`}
-    <div><button onclick="playOne(${i})">▶️ تشغيل المقطع</button><button class="gray" onclick="delClip(${i})">حذف</button><button onclick="copyClip(${i})">📋 نسخ</button></div>
-    </div>`).join('');
+    <div class="clip"><b>${c.title}</b> <span class="small">${c.time||''}</span>
+    <div style="line-height:1.7">${c.text}</div>
+    ${c.audioUrl?`<audio controls src="${c.audioUrl}"></audio>`:`<div class="small">الصوت بيظهر بعد ما تضغط إيقاف</div>`}
+    <div><button onclick="playOne(${i})">▶️ تشغيل</button><button onclick="copyClip(${i})">📋 نسخ</button><button class="gray" onclick="delClip(${i})">حذف</button></div></div>`).join('');
 }
 function playOne(i){
-  if(clips[i].audioUrl){ let a=new Audio(clips[i].audioUrl); a.play(); }
+  if(clips[i].audioUrl){ new Audio(clips[i].audioUrl).play(); }
   else { let u=new SpeechSynthesisUtterance(clips[i].text); u.lang='ar-SA'; speechSynthesis.speak(u); }
 }
 function playAllSong(){
-  if(!window.fullAudioUrl && !clips.length) return alert('سجل أولاً');
-  if(window.fullAudioUrl){ let a=new Audio(window.fullAudioUrl); a.play(); alert('🎵 بيشغل الأغنية كاملة بصوتك'); return; }
-  // لو مافي صوت، شغل النص مقطع مقطع
+  if(fullAudioUrl){ new Audio(fullAudioUrl).play(); alert('🎵 بيشغل الأغنية كاملة بصوتك'); return; }
+  if(!clips.length) return alert('سجل أولاً');
   let idx=0;
-  function next(){ if(idx>=clips.length) return; let u=new SpeechSynthesisUtterance(clips[idx].text); u.lang='ar-SA'; u.rate=0.9; u.onend=()=>{ idx++; setTimeout(next,300); }; speechSynthesis.speak(u); }
+  function next(){ if(idx>=clips.length) return; let u=new SpeechSynthesisUtterance(clips[idx].text); u.lang='ar-SA'; u.onend=()=>{ idx++; setTimeout(next,300); }; speechSynthesis.speak(u); }
   next();
 }
 function copyClip(i){ navigator.clipboard.writeText(clips[i].text); alert('تم النسخ'); }
@@ -181,19 +239,5 @@ function delClip(i){ clips.splice(i,1); renderClips(); }
 function saveAll(){
   if(!clips.length) return alert('سجل أولاً');
   let title=document.getElementById('title').value||('أغنية '+(lib.length+1));
-  lib.unshift({title:title, clips:clips.map(c=>({title:c.title,text:c.text})), text:clips.map(c=>c.text).join(' '), date:new Date().toLocaleString('ar-SA')});
-  localStorage.setItem('samini_lib_v2',JSON.stringify(lib));
-  renderLib(); alert('تم حفظ '+clips.length+' مقطع ✅');
-}
-function renderLib(){
-  let el=document.getElementById('lib');
-  if(!lib.length){ el.innerHTML='المكتبة فاضية'; return; }
-  el.innerHTML=lib.map((x,i)=>`<div class="clip"><b>${x.title}</b> <span class="small">${x.date}</span><div>${x.text.slice(0,120)}...</div><button onclick="loadLib(${i})">فتح</button><button class="gray" onclick="delLib(${i})">حذف</button></div>`).join('');
-}
-function loadLib(i){ clips = lib[i].clips.map(c=>({title:c.title,text:c.text,audioUrl:null})); renderClips(); document.getElementById('out').innerText=lib[i].text; alert('تم فتح '+lib[i].title); }
-function delLib(i){ lib.splice(i,1); localStorage.setItem('samini_lib_v2',JSON.stringify(lib)); renderLib(); }
-function clearLib(){ if(confirm('تمسح كل المكتبة؟')){ lib=[]; localStorage.setItem('samini_lib_v2','[]'); renderLib(); } }
-renderLib();
-</script>
-</body>
-  </html>
+  lib.unshift({title:title, clips:clips, text:clips.map(c=>c.text).join(' '), date:new Date().toLocaleString()});
+  localStorage.setItem('samini_lib
